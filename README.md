@@ -69,15 +69,19 @@ scheduled audit dates and includes all completed checks, including failed result
 It does not count the individual component answers as separate checks.
 
 The endpoint combines Vehicles (tbl94CHYOKqCxgqLc) and Audited Vehicles
-(tblWGNorphd092WF3), deduplicating archived rows against live rows through the
-Vehicle Record ID link. Historical MEISTER dates copied into a newer archive do
+(tblWGNorphd092WF3), deduplicating copies through the Vehicle Record ID link,
+VIN and registration (case and spacing normalized). Settled vehicles still count
+from their archived VIN or registration after the live vehicle/link is removed.
+Aliases are merged across live and archived copies so a missing link does not
+double-count a car. Historical MEISTER dates copied into a newer archive do
 not count. A vehicle checked more than once on the same date counts once. Checks
 not yet submitted to Airtable are not included. The field is date-only, so the
 comparison uses the recorded calendar date, not an inferred completion timestamp.
 
 It reuses AIRTABLE_TOKEN and AIRTABLE_BASE_ID. No new fields are needed. The token
 must read both tables; optional table overrides are in .env.example. It only reads
-the date and archive vehicle link. No vehicle details are returned to the browser.
-Failed or incomplete reads show unavailable, never a partial count. An archived
-check without one usable vehicle link makes the full total unknown and is flagged.
+the date, VIN, registration and archive vehicle link. No vehicle details are returned
+to the browser. Failed upstream reads show unavailable. If an archive check has no
+usable link, VIN or registration, the confirmed count remains visible with a ≥ prefix
+and an identity warning; unidentified checks are excluded from that lower bound.
 The MEISTER tile refreshes independently, so its failure does not hide audit totals.

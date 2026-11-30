@@ -32,8 +32,8 @@ function createHandler({ env = process.env, fetcher = fetch, now = () => new Dat
       return records;
     }
     try {
-      const live = await list(env.AIRTABLE_VEHICLES_TABLE || 'tbl94CHYOKqCxgqLc', ['MEISTER Checked ?']);
-      const archived = await list(env.AIRTABLE_AUDITED_VEHICLES_TABLE || 'tblWGNorphd092WF3', ['MEISTER Checked ?', 'Vehicle Record ID']);
+      const live = await list(env.AIRTABLE_VEHICLES_TABLE || 'tbl94CHYOKqCxgqLc', ['MEISTER Checked ?', 'VIN', 'Registration']);
+      const archived = await list(env.AIRTABLE_AUDITED_VEHICLES_TABLE || 'tblWGNorphd092WF3', ['MEISTER Checked ?', 'Vehicle Record ID', 'VIN', 'Registration']);
       return response(200, summarizeMeister(live, archived, time));
     } catch (error) {
       return response(503, { available: false, code: error.code || 'MEISTER_READ_FAILED', error: 'MEISTER checks could not be refreshed. Check read access to Vehicles and Audited Vehicles and their MEISTER date fields.' });

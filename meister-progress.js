@@ -7,8 +7,8 @@
   const day = () => { const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map(p => [p.type, p.value])); return `${parts.year}-${parts.month}-${parts.day}`; };
   function render(failed) {
     const current = snapshot?.date === day();
-    value.textContent = current && Number.isSafeInteger(snapshot.completedToday) ? new Intl.NumberFormat('en-GB').format(snapshot.completedToday) : '—';
-    note.textContent = !current ? failed ? 'Connection unavailable' : 'Connecting…' : failed ? 'Saved figure · retrying' : snapshot.missingVehicleIdentities ? 'Archived checks need vehicle links' : 'Recorded check date · today';
+    value.textContent = current && Number.isSafeInteger(snapshot.completedToday) ? `${snapshot.missingVehicleIdentities ? '≥' : ''}${new Intl.NumberFormat('en-GB').format(snapshot.completedToday)}` : '—';
+    note.textContent = !current ? failed ? 'Connection unavailable' : 'Connecting…' : failed ? 'Saved figure · retrying' : snapshot.missingVehicleIdentities ? `${snapshot.missingVehicleIdentities} archived checks need identity` : 'Recorded check date · today';
   }
   async function refresh() {
     if (busy || document.hidden) return;
