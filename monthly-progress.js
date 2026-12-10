@@ -16,7 +16,7 @@
     }
     const note = root.querySelector('[data-monthly-note]');
     const errors = current ? Object.keys(snapshot.errors || {}) : [];
-    note.textContent = !current ? failed ? 'Monthly reporting unavailable · retrying' : 'Loading this month’s activity…' : failed ? 'Saved monthly figures · retrying' : errors.length ? 'Monthly ' + errors.join(', ') + ' unavailable · retrying' : snapshot.missingMeisterIdentities ? `${snapshot.missingMeisterIdentities} archived checks need identity · confirmed MEISTER total shown` : 'Month to date · audits by scheduled date · settled vehicle checks included';
+    note.textContent = !current ? failed ? 'Monthly reporting unavailable · retrying' : 'Loading this month’s activity…' : failed ? 'Saved monthly figures · retrying' : errors.length ? 'Monthly ' + errors.join(', ') + ' unavailable · retrying' : snapshot.missingMeisterIdentities ? `${snapshot.missingMeisterIdentities} archived checks need identity · confirmed MEISTER total shown` : 'Month to date · completed audit results · settled vehicle checks included';
   }
   async function refresh() {
     if (busy || document.hidden) return;

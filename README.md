@@ -117,3 +117,7 @@ range roll forward automatically. The display polls monthly figures every five
 minutes and today's figures every minute. Failed sources do not become false zeroes
 or hide unrelated metrics. Same-day saved values remain labelled while retrying;
 old-day/month values clear. Unknown MEISTER identities show a flagged lower bound.
+
+Monthly source selection uses a direct month comparison, with an independent UK
+through-today check in the summary. Avoid parsing timezone-formatted archive dates
+back into datetime values: live reconciliation demonstrated silent undercounting.

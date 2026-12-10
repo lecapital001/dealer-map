@@ -10,7 +10,7 @@ test('month boundaries follow London at summer and winter midnight', () => {
   assert.equal(monthlyRange(new Date('2026-12-31T23:30:00Z')).from, '2026-12-01');
 });
 test('month-to-date excludes prior months, future days and cancelled/incomplete audits', () => {
-  const result = summarizeMonthly({ now, visits: [visit('a', '2026-12-01', 'Completed'), visit('a', '2026-12-01', 'Completed'), visit('b', '2026-12-10', 'Signed Off'), visit('c', '2026-12-10', 'VONR Complete'), visit('d', '2026-12-02', 'Started'), visit('e', '2026-12-03', 'Cancelled'), visit('f', '2026-11-30', 'Completed'), visit('g', '2026-12-11', 'Completed')], live: [], archived: [] });
+  const result = summarizeMonthly({ now, visits: [visit('a', '2026-12-01', 'Completed'), visit('a', '2026-12-01', 'Completed'), visit('b', '2026-12-10', 'Signed Off'), visit('c', '2026-12-10', 'Completed via VONR'), visit('d', '2026-12-02', 'Started'), visit('e', '2026-12-03', 'Cancelled'), visit('f', '2026-11-30', 'Completed'), visit('g', '2026-12-11', 'Completed')], live: [], archived: [] });
   assert.equal(result.auditsCompleted, 3);assert.equal(result.vehiclesChecked, 0);assert.equal(result.meisterChecks, 0);
 });
 test('vehicle rows match LEAPS while MEISTER deduplicates per day, retaining repeat checks and settled vehicles', () => {
@@ -31,8 +31,8 @@ test('handler paginates, shares one archive scan, caches and returns aggregates 
   const calls = [];
   const handler = createHandler({ env, now: () => now, pause: async () => {}, fetcher: async url => {
     calls.push(url);
-    const records = url.pathname.endsWith('/visits') ? [visit('visit-private', '2026-12-10', 'Completed')] : url.pathname.endsWith('tbl94CHYOKqCxgqLc') ? [] : [car(url.searchParams.has('offset') ? 'b' : 'a', '2026-12-10')];
-    return { ok: true, json: async () => ({ records, ...(!url.pathname.endsWith('/visits') && !url.pathname.endsWith('tbl94CHYOKqCxgqLc') && !url.searchParams.has('offset') ? { offset: 'next' } : {}) }) };
+    const records = url.pathname.endsWith('/Audit%20Results') ? [visit('visit-private', '2026-12-10', 'Completed')] : url.pathname.endsWith('tbl94CHYOKqCxgqLc') ? [] : [car(url.searchParams.has('offset') ? 'b' : 'a', '2026-12-10')];
+    return { ok: true, json: async () => ({ records, ...(!url.pathname.endsWith('/Audit%20Results') && !url.pathname.endsWith('tbl94CHYOKqCxgqLc') && !url.searchParams.has('offset') ? { offset: 'next' } : {}) }) };
   } });
   const response = await handler({ httpMethod: 'GET' });
   assert.equal(response.statusCode, 200);assert.equal(JSON.parse(response.body).vehiclesChecked, 2);assert.equal(JSON.parse(response.body).meisterChecks, 1);
@@ -40,8 +40,8 @@ test('handler paginates, shares one archive scan, caches and returns aggregates 
   assert(calls[2].searchParams.get('filterByFormula').includes('Europe/London'));
   for (const call of calls) {
     const formula = call.searchParams.get('filterByFormula');
-    assert(formula.includes('IS_BEFORE'));assert(formula.includes('IS_AFTER'));
-    assert(formula.includes("DATETIME_PARSE('2026-12-01')"));assert(formula.includes("DATETIME_PARSE('2026-12-10')"));
+    assert(formula.includes('2026-12'));assert(!formula.includes('DATETIME_PARSE(DATETIME_FORMAT'));
+    assert(formula.includes('IS_SAME') || formula.includes("'YYYY-MM'"));
     assert(!formula.includes(' >= '));
   }
   for (const secret of ['private-token', 'SB66KXY', 'visit-private']) assert(!response.body.includes(secret));
@@ -80,4 +80,8 @@ test('tampered or old-day continuation tokens are rejected without upstream requ
   assert.equal((await createHandler(options)({ httpMethod: 'POST', body: JSON.stringify({ continuation: bytes.toString('base64url') }) })).statusCode, 400);
   assert.equal((await createHandler({ ...options, now: () => new Date('2027-01-01T10:00:00Z') })({ httpMethod: 'POST', body: JSON.stringify({ continuation: first.continuation }) })).statusCode, 400);
   assert.equal(calls, 1);
+});
+
+test('historical Audit Results retain completed VONR and Remote, excluding pending escalation', () => {
+ const r=summarizeMonthly({now,visits:[visit('v','2026-12-01','Completed via VONR'),visit('r','2026-12-02','Remote'),visit('p','2026-12-03','Pending escalation')],live:[],archived:[]});assert.equal(r.auditsCompleted,2);
 });
