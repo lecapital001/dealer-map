@@ -38,6 +38,12 @@ test('handler paginates, shares one archive scan, caches and returns aggregates 
   assert.equal(response.statusCode, 200);assert.equal(JSON.parse(response.body).vehiclesChecked, 2);assert.equal(JSON.parse(response.body).meisterChecks, 1);
   assert.equal(calls.length, 4);await handler({ httpMethod: 'GET' });assert.equal(calls.length, 4);
   assert(calls[2].searchParams.get('filterByFormula').includes('Europe/London'));
+  for (const call of calls) {
+    const formula = call.searchParams.get('filterByFormula');
+    assert(formula.includes('IS_BEFORE'));assert(formula.includes('IS_AFTER'));
+    assert(formula.includes("DATETIME_PARSE('2026-12-01')"));assert(formula.includes("DATETIME_PARSE('2026-12-10')"));
+    assert(!formula.includes(' >= '));
+  }
   for (const secret of ['private-token', 'SB66KXY', 'visit-private']) assert(!response.body.includes(secret));
 });
 test('partial archive pagination failure never claims a complete archive count', async () => {
