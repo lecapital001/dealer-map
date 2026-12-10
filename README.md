@@ -85,3 +85,30 @@ to the browser. Failed upstream reads show unavailable. If an archive check has 
 usable link, VIN or registration, the confirmed count remains visible with a ≥ prefix
 and an identity warning; unidentified checks are excluded from that lower bound.
 The MEISTER tile refreshes independently, so its failure does not hide audit totals.
+
+## Monthly spotlight dashboard
+
+`/dashboard.html` is the full-screen LE Capital board with the approved three-card
+Monthly spotlight layout. The original `/` dealer map remains available to existing
+embeds. Portrait and landscape layouts retain the dealer tour, weather, snow,
+welcome messages and closing announcements. Headline totals are month to date;
+each card also shows today's figure. Today's schedule retains its progress bar.
+
+`GET /.netlify/functions/monthly` uses the existing server-side Airtable connection.
+It reads from the first of the current month through today in Europe/London:
+
+- Audits completed: Completed, Signed Off and VONR Complete visits by scheduled
+  Audit Date. There is no separate actual completion timestamp in the source.
+  Future visits and cancelled/incomplete visits are excluded.
+- Vehicles checked: Audited Vehicles rows by UK Date Audited, matching LEAPS.
+- MEISTER checks: distinct vehicles per recorded MEISTER date, summed over the
+  month. Rechecks on different days count again; live/archive copies on the same
+  day count once. Settled vehicles count from their archived VIN or registration.
+
+One shared archive scan supplies both monthly archive metrics. Source requests are
+paced, paginated and limited to a 50-second budget; only aggregate totals are public.
+Successful warm results cache for five minutes, keyed by the UK date. The month and
+range roll forward automatically. The display polls monthly figures every five
+minutes and today's figures every minute. Failed sources do not become false zeroes
+or hide unrelated metrics. Same-day saved values remain labelled while retrying;
+old-day/month values clear. Unknown MEISTER identities show a flagged lower bound.

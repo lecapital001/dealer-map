@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LE Capital · Dealer network & monthly audit activity</title></head><body>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous">
+<style>
+/* Entire layout scales from the widget's viewport, rather than fixed pixel sizes. */
+:root{--mint:#3de0b0;--white:#eff8f6;--muted:#93aaa9;--line:rgba(167,215,205,.14);--unit:min(1vw,.64vh)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b191e;color:var(--white);font-family:"Segoe UI",Arial,sans-serif}
+body{background:radial-gradient(ellipse at 85% 0%,#163d42 0,transparent 48%),#0b191e}
+.screen{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:calc(var(--unit)*3.3);padding:calc(var(--unit)*5.2)}
+header{display:flex;align-items:center;justify-content:space-between;gap:3vw;padding:calc(var(--unit)*1.8) 0 calc(var(--unit)*2.5)}
+.brand{color:var(--mint);width:51%;max-width:520px}.brand img{width:100%;height:auto;display:block;filter:url(#logo-white-background)}
+.timeblock{text-align:right}.time{font-size:calc(var(--unit)*7.4);line-height:1;letter-spacing:-.045em;font-weight:300;font-variant-numeric:tabular-nums}.date{font-size:calc(var(--unit)*1.9);color:var(--muted);margin-top:calc(var(--unit)*1.1)}
+.overview{border-top:1px solid var(--line);padding-top:calc(var(--unit)*3.3);display:grid;grid-template-columns:1fr auto;gap:calc(var(--unit)*2)}
+.eyebrow{text-transform:uppercase;letter-spacing:.22em;font-size:calc(var(--unit)*1.65);font-weight:600;color:var(--muted)}
+h1{font-size:calc(var(--unit)*5.7);font-weight:500;letter-spacing:-.035em;line-height:1.1;margin:calc(var(--unit)*1.4) 0 calc(var(--unit)*2.3)}
+.caption{font-size:calc(var(--unit)*2.05);color:var(--muted)}.stat{text-align:right;align-self:center}.stat-number{font-size:calc(var(--unit)*8.6);line-height:1;font-weight:300;letter-spacing:-.05em;color:var(--mint);font-variant-numeric:tabular-nums}.stat-label{margin-top:calc(var(--unit)*1);font-size:calc(var(--unit)*1.8);color:var(--muted)}
+.map-panel{position:relative;min-height:0;border:1px solid var(--line);border-radius:calc(var(--unit)*2.4);overflow:hidden;background:#14272d}
+#map{position:absolute;inset:0;background:#14272d}.leaflet-container{font:inherit}.leaflet-tile-pane{filter:none}
+.leaflet-control-attribution{font-size:max(8px,calc(var(--unit)*.95))!important;background:rgba(11,25,30,.85)!important;color:#9aacab!important}.leaflet-control-attribution a{color:#b7c8c6!important}
+.dealer-pin{filter:drop-shadow(0 1px 1px #0005)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#15363b;color:var(--white)}.leaflet-popup-content{font-size:14px}.leaflet-popup-content b{display:block;margin-bottom:5px}
+.map-top{position:absolute;z-index:450;left:calc(var(--unit)*3);right:calc(var(--unit)*3);top:calc(var(--unit)*3);display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.chip{display:flex;align-items:center;gap:calc(var(--unit)*1.1);padding:calc(var(--unit)*1.2) calc(var(--unit)*1.7);background:rgba(11,25,30,.92);border:1px solid var(--line);border-radius:30px;font-size:calc(var(--unit)*1.6);letter-spacing:.08em;text-transform:uppercase}
+.dot{height:calc(var(--unit)*.85);width:calc(var(--unit)*.85);border-radius:50%;background:var(--mint);box-shadow:0 0 10px #3de0b055}.chip.stale .dot{background:#e5b977;box-shadow:none}.map-counter{color:#becfcd;font-size:calc(var(--unit)*1.65);background:#0b191ed9;padding:calc(var(--unit)*1.2) calc(var(--unit)*1.7);border-radius:30px}
+.map-bottom{position:absolute;z-index:450;bottom:calc(var(--unit)*4);left:calc(var(--unit)*3);right:calc(var(--unit)*3);pointer-events:none}.region-card{background:rgba(11,25,30,.95);border:1px solid var(--line);border-radius:calc(var(--unit)*1.5);padding:calc(var(--unit)*2.5) calc(var(--unit)*3)}
+.region-row{display:flex;align-items:center;justify-content:space-between;gap:2vw;margin-top:calc(var(--unit)*1.1)}.region-name{font-size:calc(var(--unit)*3.6);font-weight:500;letter-spacing:-.025em}.region-detail{font-size:calc(var(--unit)*1.7);color:var(--muted);white-space:nowrap}.tour-track{height:2px;background:#253c40;margin-top:calc(var(--unit)*2)}.tour-progress{height:100%;width:0;background:var(--mint)}
+.map-notice{position:absolute;z-index:460;top:45%;left:10%;right:10%;text-align:center;font-size:calc(var(--unit)*2.8);padding:calc(var(--unit)*3);background:#0b191eed;border-radius:calc(var(--unit)*2)}.map-notice:empty{display:none}
+.weather{padding:calc(var(--unit)*.6) 0}.weather-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:calc(var(--unit)*2.6)}.weather-source{color:var(--muted);font-size:calc(var(--unit)*1.45);text-decoration:none}.forecast{display:grid;grid-template-columns:1.45fr repeat(4,1fr)}
+.weather-now{display:flex;gap:calc(var(--unit)*1.4);align-items:center;padding-right:calc(var(--unit)*2)}.weather-temp{font-size:calc(var(--unit)*7);letter-spacing:-.065em;font-weight:300}.weather-condition{font-size:calc(var(--unit)*1.7);color:var(--muted);margin-top:calc(var(--unit)*.4)}
+.forecast-day{text-align:center;border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:calc(var(--unit)*1.4);font-size:calc(var(--unit)*1.9)}.wx-icon{height:calc(var(--unit)*4.8);width:calc(var(--unit)*4.8);color:var(--mint)}.temperatures{font-variant-numeric:tabular-nums}.low{color:var(--muted);margin-left:calc(var(--unit)*1.3)}
+footer{border-top:1px solid var(--line);padding-top:calc(var(--unit)*2);display:flex;align-items:center;justify-content:space-between;gap:2vw;font-size:calc(var(--unit)*1.55);color:var(--muted)}.footer-brand{color:var(--mint);letter-spacing:.16em;text-transform:uppercase;white-space:nowrap}#footer-message{text-align:right}
+.announcement{position:absolute;z-index:600;left:calc(var(--unit)*8);right:calc(var(--unit)*8);top:45%;padding:calc(var(--unit)*5);border:1px solid var(--mint);border-radius:calc(var(--unit)*2);background:#102c30f5;box-shadow:0 20px 80px #0008;opacity:0;transform:translateY(15px);transition:opacity .7s,transform .7s;pointer-events:none}.announcement.show{opacity:1;transform:none}.announcement h2{font-size:calc(var(--unit)*5);font-weight:400;margin:calc(var(--unit)*2) 0}.announcement p{color:#b7ccca;font-size:calc(var(--unit)*2.5);line-height:1.5;margin:0}
+@media(min-aspect-ratio:1/1){:root{--unit:min(.72vw,1.1vh)}.screen{grid-template-columns:1fr 1.65fr;grid-template-rows:auto 1fr auto auto;gap:calc(var(--unit)*3.5)}header{grid-column:1;align-self:start}.brand{width:53%}.overview{grid-column:1;align-self:start;grid-template-columns:1fr}.stat{text-align:left;margin-top:calc(var(--unit)*4)}.map-panel{grid-column:2;grid-row:1/4}.weather{grid-column:1}footer{grid-column:1/3}.caption{line-height:1.6}h1{font-size:calc(var(--unit)*6.6)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Winter palette; map data, tour, weather and announcements retain their behaviour. */
+:root{--mint:#b8ebff;--white:#f3f9ff;--muted:#a2b8ce;--line:rgba(199,229,255,.18)}
+html,body{background:#0b192b}
+body{background:radial-gradient(ellipse at 85% 0%,rgba(83,136,173,.3),transparent 48%),radial-gradient(ellipse at 0% 85%,rgba(53,102,135,.18),transparent 50%),linear-gradient(155deg,#132b42,#081423 75%)}
+.time{color:#f4fbff;text-shadow:0 0 28px rgba(170,222,255,.14)}
+.map-panel{border-color:rgba(201,229,249,.3);box-shadow:0 8px 28px #0003,inset 0 1px 0 #e8f6ff22;background:#132b42}
+#map{background:#132b42}
+.chip,.map-counter{background:rgba(12,30,49,.94);border:1px solid rgba(201,229,249,.25);color:#e1f1fc}
+.dot{box-shadow:0 0 10px #b8ebff55}
+.region-card{background:linear-gradient(120deg,rgba(31,58,84,.97),rgba(12,30,49,.97));border-color:rgba(201,229,249,.3);box-shadow:inset 0 1px 0 #e8f6ff20}
+.tour-track{background:#35516b}
+.map-notice{background:#0c1e31ed;color:var(--white)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#193953;color:var(--white)}
+.leaflet-control-attribution{background:rgba(12,30,49,.9)!important;color:#a2b8ce!important}.leaflet-control-attribution a{color:#d1e8f8!important}
+.weather-temp,.footer-brand{color:var(--mint)}
+.announcement{background:#10273ff5;border-color:#b8ebff}.announcement p{color:#c2d9eb}
+@media(min-aspect-ratio:1/1){:root{--unit:min(.72vw,.82vh)}}
+.winter-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1000}
+.audit-progress{grid-column:1/-1;margin-top:calc(var(--unit)*1.3);padding-top:calc(var(--unit)*2.2);border-top:1px solid var(--line)}
+.audit-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:calc(var(--unit)*1.5)}.audit-heading .eyebrow{color:#c0d7e8;font-size:calc(var(--unit)*1.4)}.audit-live{display:flex;align-items:center;gap:6px;font-size:calc(var(--unit)*1.2);color:#a2b8ce}.audit-live:before{content:'';width:5px;height:5px;border-radius:50%;background:#8ddac6;box-shadow:0 0 9px #8ddac655}
+.audit-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:calc(var(--unit)*1.2)}.audit-metrics>div{min-width:0;padding:calc(var(--unit)*1.8) calc(var(--unit)*1.8);border:1px solid #bbdcf01f;border-radius:calc(var(--unit)*1.3);background:linear-gradient(135deg,#213e5488,#10263b88);box-shadow:inset 0 1px 0 #e4f6ff09;position:relative;overflow:hidden}.audit-metrics>div:first-child{background:linear-gradient(135deg,#204a4c99,#122d3f88);border-color:#9cdecb40}.audit-metrics strong{display:block;font-size:calc(var(--unit)*4.3);font-weight:350;line-height:1.15;letter-spacing:-.04em;color:#eef8ff;font-variant-numeric:tabular-nums}.audit-metrics>div:first-child strong{color:#b8f0d9}.audit-metric-label{display:block;font-size:clamp(13px,calc(var(--unit)*1.95),24px);font-weight:500;color:#dbeaf6;line-height:1.25;margin-top:calc(var(--unit)*.7)}.audit-progress-track{height:3px;margin-top:calc(var(--unit)*1.5);background:#bddaf018;border-radius:4px;overflow:hidden}.audit-progress-fill{height:100%;width:0;background:linear-gradient(90deg,#85cfbd,#c5f3dc);border-radius:4px;transition:width 1.2s ease}.audit-progress small{display:block;font-size:calc(var(--unit)*1.15);line-height:1.4;color:#93acbf;margin-top:calc(var(--unit)*1)}
+.audit-meister-note{display:block;font-size:clamp(10px,calc(var(--unit)*1.3),16px);line-height:1.35;margin-top:calc(var(--unit)*.5);color:#8fa9be}.audit-metrics>.audit-meister{border-color:#b9ceec38;background:linear-gradient(135deg,#2b385899,#14293f88)}@media(max-width:600px){.audit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-aspect-ratio:1/1){.audit-metrics>div{padding:calc(var(--unit)*1.3)}.overview .stat{margin-top:calc(var(--unit)*2.5)}}
+/* Approved Monthly spotlight layout. Values remain live; no sample data. */
+:root{--mint:#67e0bc;--white:#eff8ff;--muted:#a7bfce;--line:#b9d8e522;--unit:min(1vw,.5625vh)}
+body{background:radial-gradient(ellipse at 90% 0%,#23495c88,transparent 50%),linear-gradient(155deg,#102a3e,#081723 82%)}
+.screen{grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:calc(var(--unit)*2.7);padding:calc(var(--unit)*4.5)}
+header{padding:0 0 calc(var(--unit)*2.7);border-bottom:1px solid var(--line)}
+.brand{width:48%;max-width:500px}.time{font-size:calc(var(--unit)*6.8)}.date{font-size:calc(var(--unit)*1.8)}
+.overview{padding-top:0;border:0;gap:calc(var(--unit)*2.3)}h1{font-size:calc(var(--unit)*4.8);margin:calc(var(--unit)*1.2) 0 calc(var(--unit)*1.2)}.caption{font-size:calc(var(--unit)*1.9)}
+.eyebrow{font-size:calc(var(--unit)*1.55);letter-spacing:.17em}.stat-number{font-size:calc(var(--unit)*7);color:#b7e8f7}.stat-label{font-size:calc(var(--unit)*1.7)}
+.monthly-spotlight{grid-column:1/-1;border:0;margin:0;padding:0}
+.month-heading{display:flex;align-items:end;justify-content:space-between;gap:14px;margin-bottom:calc(var(--unit)*2.5)}
+.month-heading h2{font-size:calc(var(--unit)*5.4);font-weight:500;letter-spacing:-.045em;line-height:1.1;margin:calc(var(--unit)*1) 0 0}
+.month-period{text-align:right;text-transform:uppercase;font-size:calc(var(--unit)*1.65);letter-spacing:.07em;color:#c6dce9;line-height:1.3}.month-period small{font-size:calc(var(--unit)*1.4);color:var(--mint);letter-spacing:.13em;margin-top:calc(var(--unit)*.8)}
+.month-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--unit)*1.6)}
+.month-metrics article{min-width:0;position:relative;overflow:hidden;border:1px solid #abcddd23;border-radius:calc(var(--unit)*2);padding:calc(var(--unit)*2.5) calc(var(--unit)*2.4) 0;background:linear-gradient(135deg,#1c394b,#10283a)}
+.month-metrics article:before{content:'';position:absolute;left:calc(var(--unit)*2.4);right:calc(var(--unit)*2.4);top:0;height:2px;background:var(--mint)}
+.metric-icon{display:block;color:var(--mint);font-size:calc(var(--unit)*2.8);height:calc(var(--unit)*3.2);margin-bottom:calc(var(--unit)*2.3);line-height:1}
+.month-metrics article>strong{display:block;font-size:calc(var(--unit)*7.2);font-weight:350;line-height:1.05;letter-spacing:-.055em;color:var(--white);font-variant-numeric:tabular-nums;white-space:nowrap}
+.month-metrics h3{font-size:calc(var(--unit)*2.05);line-height:1.3;font-weight:500;margin:calc(var(--unit)*1.3) 0 calc(var(--unit)*2.6);color:#c9dce8;white-space:nowrap}
+.today-line{border-top:1px solid #c4dfeb1b;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(var(--unit)*1.6) 0;font-size:calc(var(--unit)*1.85);color:#a9c1d1}.today-line b{font-size:calc(var(--unit)*2.8);font-weight:500;color:var(--mint);font-variant-numeric:tabular-nums}
+.schedule-line{display:flex;justify-content:space-between;gap:12px;font-size:calc(var(--unit)*1.65);line-height:1.35;color:#a5bdcd;margin-top:calc(var(--unit)*2)}.schedule-line b{font-weight:400;color:#c1d5e3}
+.audit-progress-track{margin-top:calc(var(--unit)*1.1);height:3px;background:#b5d9ed1c}.audit-progress-fill{background:var(--mint)}
+.audit-progress small{font-size:calc(var(--unit)*1.35);line-height:1.3;margin-top:calc(var(--unit)*1)}.audit-meister-note{font-size:calc(var(--unit)*1.25);margin:0 0 calc(var(--unit)*1);line-height:1.2;color:#8da8bc;min-height:calc(var(--unit)*1.5)}
+.map-panel{border-radius:calc(var(--unit)*2.4)}.map-top{top:calc(var(--unit)*2.5);left:calc(var(--unit)*2.5);right:calc(var(--unit)*2.5)}.map-bottom{bottom:calc(var(--unit)*3);left:calc(var(--unit)*2.5);right:calc(var(--unit)*2.5)}.region-card{background:linear-gradient(120deg,#17344cf7,#10273bf7)}
+.weather-heading{margin-bottom:calc(var(--unit)*2.2)}.weather-temp{font-size:calc(var(--unit)*6.6)}.weather-condition{font-size:calc(var(--unit)*1.6)}footer{font-size:calc(var(--unit)*1.45)}
+@media(min-aspect-ratio:1/1){:root{--unit:min(.57vw,.78vh)}.screen{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto minmax(0,1fr) auto auto;gap:calc(var(--unit)*3)}header{grid-column:1;grid-row:1}.overview{grid-column:1;grid-row:2;align-self:stretch;grid-template-columns:1fr auto;align-content:start}.overview .stat{text-align:right;margin:0}.overview>div:first-child{align-self:center}.map-panel{grid-column:2;grid-row:1/4}.weather{grid-column:1;grid-row:3}footer{grid-column:1/-1;grid-row:4}.brand{width:53%}h1{font-size:calc(var(--unit)*4.6)}.month-metrics h3{font-size:calc(var(--unit)*1.85)}.month-metrics article>strong{font-size:calc(var(--unit)*6.4)}.month-heading h2{font-size:calc(var(--unit)*5.1)}}
+@media(max-width:600px) and (orientation:portrait){.month-metrics h3{white-space:normal;min-height:2.6em}.month-metrics article{padding-left:calc(var(--unit)*1.8);padding-right:calc(var(--unit)*1.8)}}
+
+</style>
+
+
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><filter id="logo-white-background" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -1.55 0 0 0 1.55"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs></svg>
+<canvas class="winter-snow" aria-hidden="true"></canvas><main class="screen">
+<header>
+ <div class="brand" aria-label="LE Capital, Dealer Finance">
+  <img src="data:image/png;base64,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" alt="LE Capital — Dealer Finance" width="516" height="98">
+ </div>
+ <div class="timeblock"><div class="time" id="time">--:--</div><div class="date" id="date"></div></div>
+</header>
+<section class="overview" aria-label="Dealer network summary">
+ <div><div class="eyebrow">Connected across the UK</div><h1>Our dealer network.</h1><div class="caption">Local relationships. Nationwide reach.</div></div>
+ <div class="stat"><div class="stat-number" id="dealer-count">—</div><div class="stat-label">active dealers</div></div>
+<section class="audit-progress monthly-spotlight" data-audit-dashboard="https://dealer-map.netlify.app/.netlify/functions/audits" data-monthly-dashboard="https://dealer-map.netlify.app/.netlify/functions/monthly" aria-label="Audit activity this month and today">
+ <div class="month-heading"><div><div class="eyebrow">Audit activity</div><h2 data-monthly-title>This month. So far.</h2></div><div class="month-period"><span data-monthly-range>Month to date</span><small>Month to date</small></div></div>
+ <div class="month-metrics">
+  <article><span class="metric-icon" aria-hidden="true">✓</span><strong data-monthly-value="audits">—</strong><h3 title="Completed visits with a scheduled Audit Date this month through today">Audits completed</h3><div class="today-line"><span>Today</span><b data-audit-value="completed">—</b></div></article>
+  <article><span class="metric-icon" aria-hidden="true">◇</span><strong data-monthly-value="vehicles">—</strong><h3 title="Audited Vehicles rows by Date Audited, matching LEAPS">Vehicles checked</h3><div class="today-line"><span>Today</span><b data-audit-value="vehicles">—</b></div></article>
+  <article data-meister-dashboard="https://dealer-map.netlify.app/.netlify/functions/meister"><span class="metric-icon" aria-hidden="true">◎</span><strong data-monthly-value="meister">—</strong><h3 title="Distinct vehicles per recorded check date, including settled vehicles">MEISTER checks</h3><div class="today-line"><span>Today</span><b data-meister-value>—</b></div><span class="audit-meister-note" data-meister-note>Connecting…</span></article>
+ </div>
+ <div class="schedule-line"><span>Today’s scheduled audits</span><span><b data-schedule-completed>—</b> of <b data-audit-value="scheduled">—</b> completed</span></div>
+ <div class="audit-progress-track" role="progressbar" aria-label="Today’s scheduled audits completed" aria-valuemin="0" aria-valuemax="100"><div class="audit-progress-fill"></div></div>
+ <small class="month-note" data-monthly-note>Loading this month’s activity…</small>
+ <small class="daily-note" data-audit-note>Connecting to audit reporting…</small>
+</section>
+
+</section>
+<section class="map-panel" aria-label="Live dealer map">
+ <div id="map"></div>
+ <div class="map-top"><div class="chip stale" id="feed-chip"><span class="dot"></span><span id="feed-status">Connecting</span></div><div class="map-counter" id="map-counter">Dealer locations</div></div>
+ <div class="map-notice" id="map-notice" role="status">Connecting to the dealer network…</div>
+ <div class="map-bottom"><div class="region-card"><div class="eyebrow">Network spotlight</div><div class="region-row"><span class="region-name" id="region-name">United Kingdom</span><span class="region-detail" id="region-detail">All locations</span></div><div class="tour-track"><div class="tour-progress" id="tour-progress"></div></div></div></div>
+</section>
+<section class="weather" aria-label="Weather forecast"><div class="weather-heading"><span class="eyebrow" id="weather-location">Enderby weather</span><a class="weather-source" href="https://open-meteo.com/" target="_blank" rel="noopener">Weather by Open-Meteo</a></div><div class="forecast" id="forecast"><div class="caption">Loading forecast…</div></div></section>
+<footer><span class="footer-brand">LE Capital</span><span id="footer-message">Dealer finance. Personal service.</span></footer>
+</main>
+<aside class="announcement" id="announcement" aria-live="polite"><div class="eyebrow" id="announcement-label">Growing together</div><h2 id="announcement-title"></h2><p id="announcement-text"></p></aside>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"></script>
+<script>
+(() => {
+'use strict';
+// Office forecast location: Narborough Wood Park, Enderby, LE19 4XT (postcode coordinates).
+const CONFIG = {
+ dealerUrl:'https://dealer-map.netlify.app/.netlify/functions/dealers',
+ timeZone:'Europe/London', weather:{name:'Enderby',lat:52.605532,lng:-1.232944},
+ weatherUrl:'https://api.open-meteo.com/v1/forecast',
+ dealerRefreshMs:60000, weatherRefreshMs:900000, tourDwellMs:22000,
+ closeHour:17, closeMessageMinutes:15
+};
+const $ = id => document.getElementById(id);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const timeFormat = new Intl.DateTimeFormat('en-GB',{timeZone:CONFIG.timeZone,hour:'2-digit',minute:'2-digit'});
+function tick(){const now=new Date();$('time').textContent=timeFormat.format(now);$('date').textContent=now.toLocaleDateString('en-GB',{timeZone:CONFIG.timeZone,weekday:'long',day:'numeric',month:'long'});}
+tick();setInterval(tick,1000);
+async function json(url){const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),18000);try{const response=await fetch(url,{cache:'no-store',signal:controller.signal});if(!response.ok)throw new Error('HTTP '+response.status);return await response.json();}finally{clearTimeout(timeout);}}
+function remember(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
+function recall(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}}
+let map,markers,dealers=[],regions=[],regionIndex=0,lastFresh=0,firstLoad=true,previousIds=new Set(),announcementTimer,tourTimer;
+let mapPositioned=false;const dealerMarkers=new Map();
+const cacheKey='lecap_fullscreen_dealers_v1';
+let closeMessageUntil=0,previousDealerCount=null;
+const welcomeQueueKey='lecap_dealer_welcomes_v1';
+const savedWelcomes=recall(welcomeQueueKey);
+const welcomeQueue=Array.isArray(savedWelcomes)?savedWelcomes.filter(item=>item&&typeof item.title==='string'&&typeof item.detail==='string'):[];
+function dealerIdentity(d){const id=d.dealerId??d.id;return id!==undefined&&id!==null&&String(id)!==''?'id:'+String(id):'name:'+String(d.name||'').trim().toLowerCase()+'|'+String(d.postcode||'').replace(/\s/g,'').toUpperCase();}
+function queueWelcome(title,detail){welcomeQueue.push({title,detail});remember(welcomeQueueKey,welcomeQueue);flushWelcomes();}
+function flushWelcomes(){if(document.hidden||Date.now()<closeMessageUntil||$('announcement').classList.contains('show')||!welcomeQueue.length)return;const item=welcomeQueue.shift();announce(item.title,item.detail);remember(welcomeQueueKey,welcomeQueue);}
+setInterval(flushWelcomes,1000);
+function announce(title,detail,options={}){if(Date.now()<closeMessageUntil&&!options.closing)return;$('announcement-label').textContent=options.label||'Growing together';$('announcement-title').textContent=title;$('announcement-text').textContent=detail;$('announcement').classList.add('show');clearTimeout(announcementTimer);announcementTimer=setTimeout(()=>$('announcement').classList.remove('show'),options.durationMs||18000);}
+const CLOSE_MESSAGES_WEEKDAY = [
+ [
+  "It’s 5pm. Go home.",
+  "If you open another email, that’s a personal choice and we can’t help you."
+ ],
+ [
+  "“Have you got five minutes?”",
+  "No. You had eight hours."
+ ],
+ [
+  "Another productive day.",
+  "We’ve turned several emails into slightly longer emails."
+ ],
+ [
+  "Time to head home.",
+  "You can sit in traffic now instead of sitting in meetings."
+ ],
+ [
+  "You’ve done enough for today.",
+  "The rest can be tomorrow’s character development."
+ ],
+ [
+  "Before you go, one last thing.",
+  "Only joking. Look how quickly your face changed."
+ ],
+ [
+  "Your inbox will still be here tomorrow.",
+  "We’ve asked it to leave. It’s refusing."
+ ],
+ [
+  "The meeting has finally ended.",
+  "We’re all a little older. Nobody knows who’s doing what."
+ ],
+ [
+  "Time to close those 37 tabs.",
+  "Except that one. You don’t know what it does, but it seems important."
+ ],
+ [
+  "Please take your lunch container home.",
+  "The fridge is starting to develop its own management structure."
+ ],
+ [
+  "Today’s to-do list is complete.",
+  "Once we move the unfinished bits onto tomorrow’s list."
+ ],
+ [
+  "You survived another day of “just checking in”.",
+  "Tomorrow we find out whether anyone is “circling back”."
+ ],
+ [
+  "Your evening starts now.",
+  "Try not to spend the first hour explaining what happened at work."
+ ],
+ [
+  "Time to stop staring at this screen.",
+  "There’s a much bigger one at home."
+ ],
+ [
+  "The office is closing.",
+  "Anyone still typing will be assumed to be looking for their car insurance quote."
+ ],
+ [
+  "You came. You worked. You forgot your tea.",
+  "It’s still on your desk. It’s been cold since half past ten."
+ ],
+ [
+  "That’s enough decisions for today.",
+  "Unfortunately, “what’s for dinner?” is still on the agenda."
+ ],
+ [
+  "Please remember to switch off.",
+  "Your computer too, if you get a chance."
+ ],
+ [
+  "“Let’s pick this up tomorrow.”",
+  "Finally. A meeting outcome everyone can support."
+ ],
+ [
+  "A quick reminder before you leave.",
+  "Whatever it was, it’s gone. Enjoy your evening."
+ ]
+];
+const CLOSE_MESSAGES_FRIDAY = [
+ [
+  "Friday. Finally.",
+  "Time to spend two days recovering from the five days that pay for them."
+ ],
+ [
+  "You’ve made it to Friday evening.",
+  "Please collect your coat and the personality you had on Monday."
+ ],
+ [
+  "See you Monday.",
+  "That sounded further away when we said it this morning."
+ ],
+ [
+  "The weekend starts here.",
+  "First stop: the supermarket, because apparently dinner doesn’t organise itself."
+ ],
+ [
+  "“Any exciting plans for the weekend?”",
+  "Yes. Several plans to cancel other plans."
+ ],
+ [
+  "Friday’s final task: leave.",
+  "No meeting required. No spreadsheet. Just walk towards the door."
+ ],
+ [
+  "Monday’s calendar is looking busy.",
+  "A terrible thing to mention right now. Forget we said anything."
+ ],
+ [
+  "Have a relaxing weekend.",
+  "Unless you’ve agreed to help someone move. In which case, our thoughts are with you."
+ ],
+ [
+  "Set your out-of-office and go.",
+  "Read it back once. We don’t need another “I am currently out of the orifice”."
+ ],
+ [
+  "Another week completed.",
+  "We’ll be back on Monday to find out what “we’ll sort it next week” actually meant."
+ ],
+ [
+  "The best meeting of the week starts now.",
+  "You, the sofa, and absolutely no action points."
+ ],
+ [
+  "It’s the weekend. You’re free.",
+  "Apart from the washing, the shopping, and that shelf you said you’d put up."
+ ]
+];
+const closingFormat=new Intl.DateTimeFormat('en-GB',{timeZone:CONFIG.timeZone,year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+let closingShownDate='';
+function checkClose(){
+ const now=new Date();const parts=Object.fromEntries(closingFormat.formatToParts(now).map(p=>[p.type,p.value]));
+ const dateKey=parts.year+'-'+parts.month+'-'+parts.day;
+ const secondsSinceClose=(Number(parts.hour)-CONFIG.closeHour)*3600+Number(parts.minute)*60+Number(parts.second);
+ if(parts.weekday==='Sat'||parts.weekday==='Sun'||secondsSinceClose<0||secondsSinceClose>=CONFIG.closeMessageMinutes*60)return;
+ if(closingShownDate===dateKey||recall('lecap_fullscreen_closed_date')===dateKey)return;
+ const friday=parts.weekday==='Fri';const pool=friday?CLOSE_MESSAGES_FRIDAY:CLOSE_MESSAGES_WEEKDAY;
+ // Advance through each pool daily (or weekly on Fridays), rather than repeating at random.
+ const dayNumber=Math.floor(Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day))/86400000);
+ const index=(friday?Math.floor(dayNumber/7):dayNumber-Math.floor((dayNumber+3)/7)*2)%pool.length;
+ const pick=pool[(index+pool.length)%pool.length];const remainingMs=(CONFIG.closeMessageMinutes*60-secondsSinceClose)*1000;
+ closingShownDate=dateKey;remember('lecap_fullscreen_closed_date',dateKey);closeMessageUntil=now.getTime()+remainingMs;
+ announce(pick[0],pick[1],{closing:true,label:friday?'Friday · Over and out':'17:00 · That’s a wrap',durationMs:remainingMs});
+}
+checkClose();setInterval(checkClose,1000);
+function feedStatus(fresh){$('feed-chip').classList.toggle('stale',!fresh);$('feed-status').textContent=fresh?'Live network':(lastFresh?'Last saved data':'Reconnecting');$('map-counter').textContent=lastFresh?'Updated '+timeFormat.format(new Date(lastFresh)):'Dealer locations';}
+if(typeof L!=='undefined'){
+ map=L.map('map',{zoomControl:false,scrollWheelZoom:false,attributionControl:true,preferCanvas:true,zoomSnap:.1}).setView([54.5,-3],6);
+ const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,updateWhenZooming:false,keepBuffer:4,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+ let tileFailures=0;tiles.on('tileerror',()=>{if(++tileFailures>5)$('map-notice').textContent='Map background unavailable · retrying';});tiles.on('tileload',()=>{tileFailures=0;if(dealers.length)$('map-notice').textContent='';});
+ markers=L.layerGroup().addTo(map);new ResizeObserver(()=>{map.invalidateSize({pan:false,debounceMoveend:true});}).observe($('map'));
+}else{$('map-notice').textContent='Map library could not load. Check the display’s connection, then reload.';}
+function validDealer(d){return typeof d.lat==='number'&&typeof d.lng==='number'&&Number.isFinite(d.lat)&&Number.isFinite(d.lng)&&d.lat>=-90&&d.lat<=90&&d.lng>=-180&&d.lng<=180&&!(d.lat===0&&d.lng===0);}
+function popup(d){const el=document.createElement('div');const title=document.createElement('b');title.textContent=d.name||'Dealer';el.append(title,document.createTextNode(d.postcode||d.region||'United Kingdom'));const audit=window.DealerAuditData?.dealers?.[d.id];const line=document.createElement('div');line.textContent=audit?'Audit: '+({completed:'Completed',in_progress:'In progress',not_started:'Not started',awaiting_review:'Awaiting review'}[audit.status]||'Unknown')+' · '+audit.completed+' of today’s audits complete':window.DealerAuditData?'No audit scheduled or completed today':'Audit status unavailable';el.append(line);return el;}
+function buildRegions(){const grouped=new Map();dealers.forEach(d=>{const key=d.region||'Other UK locations';if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(d);});regions=[{name:'United Kingdom',dealers},...Array.from(grouped,([name,items])=>({name:name==='UK Overview'?'Other UK locations':name,dealers:items})).sort((a,b)=>b.dealers.length-a.dealers.length)];}
+function showRegion(){
+ if(!map||!regions.length)return;
+ const index=regionIndex%regions.length;const r=regions[index];const overview=index===0;
+ $('region-name').textContent=r.name;$('region-detail').textContent=r.dealers.length.toLocaleString('en-GB')+' mapped';
+ const bounds=L.latLngBounds(r.dealers.map(d=>[d.lat,d.lng]));
+ // Include the mainland's northern tip while fitting the actual network closely.
+ if(overview)bounds.extend([58.65,-3.1]);
+ const height=$('map').clientHeight;
+ if(bounds.isValid()){
+  const options={paddingTopLeft:[20,height*(overview?.06:.12)],paddingBottomRight:[20,height*(overview?.18:.24)],maxZoom:overview?7:10};
+  // Preserve a continuous camera path, including long regional jumps.
+  map.stop();
+  if(!mapPositioned||reduced)map.fitBounds(bounds,{...options,animate:false});
+  else map.flyToBounds(bounds,{...options,duration:5});
+  mapPositioned=true;
+ }
+ const bar=$('tour-progress');bar.style.transition='none';bar.style.width='0%';requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.transition='width '+CONFIG.tourDwellMs+'ms linear';bar.style.width='100%';}));
+}
+function startTour(){if(tourTimer||!dealers.length)return;showRegion();tourTimer=setInterval(()=>{if(document.hidden)return;regionIndex=(regionIndex+1)%regions.length;showRegion();},CONFIG.tourDwellMs);}
+const dealerPinIcon=typeof L==='undefined'?null:L.icon({iconUrl:'data:image/svg+xml,'+encodeURIComponent("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"28\" viewBox=\"0 0 20 28\"><path d=\"M10 26S2 16 2 10a8 8 0 1 1 16 0c0 6-8 16-8 16Z\" fill=\"#153d43\" stroke=\"#ffffff\" stroke-width=\"1.4\"/><circle cx=\"10\" cy=\"10\" r=\"3\" fill=\"#ffffff\"/></svg>"),iconSize:[14,20],iconAnchor:[7,19],popupAnchor:[0,-17],className:'dealer-pin'});
+function syncDealerMarkers(){
+ const present=new Set();const duplicates=new Map();
+ dealers.forEach(d=>{
+  const base=String(d.dealerId??d.id??JSON.stringify([d.name,d.postcode,d.lat,d.lng]));
+  const n=duplicates.get(base)||0;duplicates.set(base,n+1);const key=JSON.stringify([base,n]);present.add(key);
+  const signature=JSON.stringify([d.name,d.postcode,d.region]);let entry=dealerMarkers.get(key);
+  if(!entry){entry={marker:L.marker([d.lat,d.lng],{icon:dealerPinIcon}).bindPopup(popup(d)).addTo(markers),signature,dealer:d};dealerMarkers.set(key,entry);}
+  else{entry.dealer=d;const position=entry.marker.getLatLng();if(position.lat!==d.lat||position.lng!==d.lng)entry.marker.setLatLng([d.lat,d.lng]);if(entry.signature!==signature){entry.marker.setPopupContent(popup(d));entry.signature=signature;}}
+ });
+ for(const [key,entry] of dealerMarkers)if(!present.has(key)){markers.removeLayer(entry.marker);dealerMarkers.delete(key);}
+}
+function applyDealers(data,fromCache){if(!Array.isArray(data.dealers))throw new Error('Invalid dealer feed');dealers=data.dealers.filter(validDealer);const count=Number(data.count_unique_dealers);$('dealer-count').textContent=(Number.isFinite(count)?count:dealers.length).toLocaleString('en-GB');
+ if(map){const currentRegion=regions[regionIndex%Math.max(1,regions.length)]?.name;syncDealerMarkers();buildRegions();const retained=regions.findIndex(r=>r.name===currentRegion);regionIndex=retained>=0?retained:0;if(dealers.length){$('map-notice').textContent='';startTour();}else{$('map-notice').textContent='No dealer locations are available in the feed.';}}
+ // Compare the entire feed, including dealers awaiting map coordinates.
+ const unique=new Map(data.dealers.map(d=>[dealerIdentity(d),d]));const ids=new Set(unique.keys());
+ if(fromCache){previousIds=ids;previousDealerCount=Number.isFinite(count)?count:unique.size;firstLoad=false;}
+ else{
+  if(!firstLoad){const added=[...unique].filter(([id])=>!previousIds.has(id)).map(([,d])=>d);
+   if(added.length)queueWelcome(added.length===1?'Welcome to the network.':added.length+' new connections.',added.length===1?(added[0].name||'A new dealer')+' has joined the LE Capital dealer network.':added.map(d=>d.name||'A new dealer').join(', ')+' have joined the LE Capital dealer network.');
+   else if(Number.isFinite(count)&&previousDealerCount!==null&&Math.floor(count/10)>Math.floor(previousDealerCount/10))announce('Growing together.',count+' active dealers. Thank you for being part of our network.');
+  }
+  previousIds=ids;previousDealerCount=Number.isFinite(count)?count:unique.size;firstLoad=false;remember('lecap_fullscreen_count',count);lastFresh=Date.now();remember(cacheKey,{data,at:lastFresh});
+ }feedStatus(!fromCache);
+}
+document.addEventListener('dealer-audits-updated',()=>{for(const entry of dealerMarkers.values())if(entry.dealer)entry.marker.setPopupContent(popup(entry.dealer));});
+const cached=recall(cacheKey);if(cached?.data){try{lastFresh=cached.at;applyDealers(cached.data,true);}catch{}}
+let dealerRefreshPending=false;
+async function refreshDealers(){if(dealerRefreshPending)return;dealerRefreshPending=true;try{applyDealers(await json(CONFIG.dealerUrl),false);}catch(error){console.warn('Dealer feed unavailable:',error);feedStatus(false);if(!dealers.length&&map)$('map-notice').textContent='Dealer feed temporarily unavailable. Retrying automatically.';}finally{dealerRefreshPending=false;}}
+refreshDealers();setInterval(refreshDealers,CONFIG.dealerRefreshMs);
+const paths={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.4 1.4m12.8 12.8 1.4 1.4M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/>',cloud:'<path d="M6 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8Z"/>',rain:'<path d="M5 15a4 4 0 1 1 1-7.9A6 6 0 0 1 18 9a3 3 0 0 1 0 6M7 19l-1 3m6-3-1 3m6-3-1 3"/>',snow:'<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3"/>',fog:'<path d="M3 7h18M5 12h14M3 17h18"/>',storm:'<path d="M5 15a4 4 0 1 1 1-7.9A6 6 0 0 1 18 9a3 3 0 0 1 0 6M13 13l-4 6h5l-3 5"/>'};
+function weatherInfo(code){if(code===0)return['sun','Clear'];if(code<=3)return['cloud','Cloudy'];if(code<=48)return['fog','Fog'];if(code>=95)return['storm','Thunderstorms'];if((code>=71&&code<=77)||code===85||code===86)return['snow','Snow'];return['rain','Rain'];}
+function icon(code){const kind=weatherInfo(code)[0];return '<svg class="wx-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[kind]+'</svg>';}
+function renderWeather(data,stale){if(!data.current||!Array.isArray(data.daily?.time))throw new Error('Invalid forecast');const c=data.current;const d=data.daily;const now=document.createElement('div');now.className='weather-now';now.innerHTML=icon(c.weather_code)+'<div><div class="weather-temp">'+Math.round(c.temperature_2m)+'°</div><div class="weather-condition">'+weatherInfo(c.weather_code)[1]+'</div></div>';$('forecast').replaceChildren(now);
+ d.time.slice(0,4).forEach((date,i)=>{const day=document.createElement('div');day.className='forecast-day';const label=i===0?'Today':new Date(date+'T12:00:00Z').toLocaleDateString('en-GB',{timeZone:CONFIG.timeZone,weekday:'short'});day.innerHTML='<span>'+label+'</span>'+icon(d.weather_code[i])+'<span class="temperatures">'+Math.round(d.temperature_2m_max[i])+'°<span class="low">'+Math.round(d.temperature_2m_min[i])+'°</span></span>';$('forecast').append(day);});$('weather-location').textContent=CONFIG.weather.name+' weather'+(stale?' · saved forecast':'');}
+const weatherCacheKey='lecap_fullscreen_weather_'+CONFIG.weather.lat+'_'+CONFIG.weather.lng;const savedWeather=recall(weatherCacheKey);if(savedWeather&&Date.now()-savedWeather.at<6*3600000){try{renderWeather(savedWeather.data,true);}catch{}}
+async function refreshWeather(){try{const url=new URL(CONFIG.weatherUrl);Object.entries({latitude:CONFIG.weather.lat,longitude:CONFIG.weather.lng,current:'temperature_2m,weather_code',daily:'weather_code,temperature_2m_max,temperature_2m_min',timezone:CONFIG.timeZone,forecast_days:4}).forEach(([key,value])=>url.searchParams.set(key,value));const data=await json(url);renderWeather(data,false);remember(weatherCacheKey,{data,at:Date.now()});}catch(error){console.warn('Weather unavailable:',error);if($('forecast').querySelector('.weather-now')){$('weather-location').textContent=CONFIG.weather.name+' weather · saved forecast';}else{$('forecast').textContent='Forecast unavailable · retrying automatically';$('forecast').classList.add('caption');}}}
+refreshWeather();setInterval(refreshWeather,CONFIG.weatherRefreshMs);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();refreshDealers();refreshWeather();}});
+})();
+</script><script>
+/* Falling snow, card-edge accumulation and occasional little avalanches. */
+(()=>{'use strict';
+const canvas=document.querySelector('.winter-snow'),ctx=canvas.getContext('2d');
+if(!ctx)return;
+const motion=matchMedia('(prefers-reduced-motion: reduce)');
+let width=0,height=0,scale=1,flakes=[],surfaces=[],crumbs=[],frame=0,last=0,elapsed=0;
+const random=(a,b)=>a+Math.random()*(b-a);
+function flake(scattered){return{x:random(0,width),y:scattered?random(0,height):random(-60,-8),r:random(.9,2.5)*scale,speed:random(85,165)*scale,phase:random(0,Math.PI*2),opacity:random(.32,.8)};}
+function resize(){
+ width=innerWidth;height=innerHeight;scale=Math.max(.65,Math.min(1.6,height/1400));
+ const dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+ surfaces=[...document.querySelectorAll('.map-panel,.region-card,.chip,.map-counter')].map((el,i)=>{
+ const r=el.getBoundingClientRect(),inset=parseFloat(getComputedStyle(el).borderTopLeftRadius)||12;
+ const left=r.left+inset*.65,right=r.right-inset*.65,n=Math.max(8,Math.ceil((right-left)/(12*scale)));
+ return{permeable:el.matches('.map-panel'),left,right,top:r.top+1,edgeLeft:r.left,edgeRight:r.right,bottom:r.bottom,bins:Array.from({length:n},()=>random(.7,1.6)*scale),age:0,period:20+i*6,release:0};
+ });
+ flakes=Array.from({length:Math.min(320,Math.max(75,Math.round(width*height/8500)))},()=>flake(true));crumbs=[];
+ draw();
+}
+function spill(s){
+ const n=s.bins.length;
+ for(let i=0;i<n;i++){
+  const amount=s.bins[i];if(amount<.3)continue;
+  const direction=i<n/2?-1:1;
+  // Snow sloughs over the nearest outside edge, away from the text.
+  for(let j=0;j<Math.min(4,Math.ceil(amount/(3*scale)));j++)crumbs.push({x:direction<0?s.edgeLeft+random(-3,4):s.edgeRight+random(-4,3),y:s.top-random(0,amount),vx:direction*random(12,42)*scale,vy:random(15,50)*scale,r:random(1.5,3.8)*scale,life:random(.8,1.7),total:1.7});
+ }
+ s.release=1.1;s.age=0;
+}
+function update(dt){
+ elapsed+=dt;
+ for(const s of surfaces){
+  s.age+=dt;
+  if(s.release>0){s.release=Math.max(0,s.release-dt);for(let i=0;i<s.bins.length;i++)s.bins[i]=Math.max(.35*scale,s.bins[i]-dt*16*scale);}
+  else if((s.age>s.period&&Math.max(...s.bins)>2*scale)||Math.max(...s.bins)>13*scale)spill(s);
+ }
+ for(let i=0;i<flakes.length;i++){
+  const f=flakes[i],oldY=f.y;f.y+=f.speed*dt;f.x+=(12+Math.sin(elapsed*.6+f.phase)*16)*scale*dt;
+  if(f.x>width+10)f.x=-10;
+  let landed=false;
+  for(const s of surfaces){
+   if(f.x<s.left||f.x>s.right)continue;
+   const idx=Math.min(s.bins.length-1,Math.floor((f.x-s.left)/(s.right-s.left)*s.bins.length));
+   const top=s.top-s.bins[idx];
+   if(oldY+f.r<=top&&f.y+f.r>=top){
+    if(s.permeable&&Math.random()>.22)continue;
+    if(s.release<=0)for(let j=-2;j<=2;j++){const k=idx+j;if(k>=0&&k<s.bins.length)s.bins[k]+=f.r*.48*Math.exp(-j*j/2);}
+    flakes[i]=flake(false);landed=true;break;
+   }
+  }
+  if(!landed&&f.y>height+10)flakes[i]=flake(false);
+ }
+ for(const c of crumbs){c.life-=dt;c.vy+=160*scale*dt;c.x+=c.vx*dt;c.y+=c.vy*dt;}
+ crumbs=crumbs.filter(c=>c.life>0&&c.y<height+20);
+}
+function draw(){
+ ctx.clearRect(0,0,width,height);
+ for(const f of flakes){ctx.globalAlpha=f.opacity;ctx.fillStyle='#eff9ff';ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fill();}
+ ctx.globalAlpha=1;
+ for(const s of surfaces){
+  const step=(s.right-s.left)/(s.bins.length-1);
+  const gradient=ctx.createLinearGradient(0,s.top-15*scale,0,s.top+2);gradient.addColorStop(0,'#ffffff');gradient.addColorStop(1,'#cce7f6');ctx.fillStyle=gradient;
+  ctx.beginPath();ctx.moveTo(s.left-4*scale,s.top+1);
+  for(let i=0;i<s.bins.length;i++){
+   const x=s.left+i*step,y=s.top-s.bins[i];
+   if(i===0)ctx.lineTo(x,y);else{const px=x-step,py=s.top-s.bins[i-1];ctx.quadraticCurveTo(px,py,(px+x)/2,(py+y)/2);}
+  }
+  ctx.lineTo(s.right,s.top-s.bins[s.bins.length-1]);ctx.lineTo(s.right+4*scale,s.top+1);ctx.closePath();ctx.fill();
+ }
+ for(const c of crumbs){ctx.globalAlpha=Math.min(1,c.life/.45);ctx.fillStyle='#edf8ff';ctx.beginPath();ctx.ellipse(c.x,c.y,c.r,c.r*.7,0,0,Math.PI*2);ctx.fill();}
+ ctx.globalAlpha=1;
+}
+function animate(now){if(document.hidden||motion.matches){frame=0;return;}const dt=last?Math.min((now-last)/1000,.05):0;last=now;update(dt);draw();frame=requestAnimationFrame(animate);}
+function resume(){cancelAnimationFrame(frame);frame=0;last=0;if(!document.hidden&&!motion.matches)frame=requestAnimationFrame(animate);else draw();}
+addEventListener('resize',resize);document.addEventListener('visibilitychange',resume);motion.addEventListener('change',resume);
+const layoutObserver=new ResizeObserver(resize);
+document.querySelectorAll('.overview,.weather,.map-panel,.region-card,.chip,.map-counter').forEach(el=>layoutObserver.observe(el));
+resize();resume();
+})();
+</script>
+
+<script>
+(function () {
+  'use strict';
+  const root = document.querySelector('[data-audit-dashboard]');
+  if (!root) return;
+  const number = new Intl.NumberFormat('en-GB');
+  let snapshot = null, busy = false;
+  const day = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map(p => [p.type, p.value])); return `${p.year}-${p.month}-${p.day}`; };
+  function render(failed) {
+    const current = snapshot?.date === day();
+    for (const [key, field] of [['completed', 'completedToday'], ['vehicles', 'vehiclesCountedToday'], ['scheduled', 'scheduledToday']]) {
+      const value = current ? snapshot[field] : null;
+      root.querySelector(`[data-audit-value="${key}"]`).textContent = Number.isSafeInteger(value) && value >= 0 ? number.format(value) : '—';
+    }
+    const track=root.querySelector('.audit-progress-track'),fill=root.querySelector('.audit-progress-fill');
+    const percent=current&&snapshot.scheduledToday>0?Math.min(100,Math.round(snapshot.completedToday/snapshot.scheduledToday*100)):0;
+    if(fill)fill.style.width=percent+'%';
+    if(track){track.setAttribute('aria-valuenow',String(percent));track.setAttribute('aria-valuetext',current?snapshot.completedToday+' of '+snapshot.scheduledToday+' scheduled audits complete':'Audit figures unavailable');}
+    const note = root.querySelector('[data-audit-note]');
+    if (!current) note.textContent = failed ? 'Audit reporting unavailable · setup or connection required' : 'Connecting to audit reporting…';
+    else if (failed) note.textContent = 'Saved audit figures · retrying';
+    else if (snapshot.vehicleCountError) note.textContent = 'Vehicle archive unavailable · audit progress is current';
+    else if (snapshot.missingVehicleCounts || snapshot.missingCompletionTimes) note.textContent = `${snapshot.missingVehicleCounts || 0} vehicle counts · ${snapshot.missingCompletionTimes || 0} completion times missing`;
+    else if(snapshot.awaitingReviewToday) note.textContent = snapshot.awaitingReviewToday+' awaiting review · audits scheduled today · UK time';
+    else note.textContent = percent+'% of today’s scheduled audits complete · updated ' + new Date(snapshot.generatedAt).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
+    window.DealerAuditData = current ? snapshot : null;
+    document.dispatchEvent(new CustomEvent('dealer-audits-updated'));
+  }
+  async function refresh() {
+    if (busy || document.hidden) return;
+    busy = true;
+    try {
+      const res = await fetch(root.dataset.auditDashboard || '/.netlify/functions/audits', { cache: 'no-store', signal: AbortSignal.timeout(18000) });
+      if (!res.ok) throw new Error('Unavailable');
+      const data = await res.json();
+      if (!data.available || data.date !== day() || !data.dealers || !['completedToday', 'scheduledToday'].every(key => Number.isSafeInteger(data[key]) && data[key] >= 0) || !(data.vehiclesCountedToday === null || Number.isSafeInteger(data.vehiclesCountedToday) && data.vehiclesCountedToday >= 0)) throw new Error('Invalid audit snapshot');
+      snapshot = data; render(false);
+    } catch { render(true); }
+    finally { busy = false; }
+  }
+  render(false); refresh();
+  setInterval(refresh, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(false); refresh(); } });
+})();
+
+</script>
+
+<script>
+(function () {
+  'use strict';
+  const root = document.querySelector('[data-meister-dashboard]');
+  if (!root) return;
+  const value = root.querySelector('[data-meister-value]'), note = root.querySelector('[data-meister-note]');
+  let snapshot = null, busy = false;
+  const day = () => { const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map(p => [p.type, p.value])); return `${parts.year}-${parts.month}-${parts.day}`; };
+  function render(failed) {
+    const current = snapshot?.date === day();
+    value.textContent = current && Number.isSafeInteger(snapshot.completedToday) ? `${snapshot.missingVehicleIdentities ? '≥' : ''}${new Intl.NumberFormat('en-GB').format(snapshot.completedToday)}` : '—';
+    note.textContent = !current ? failed ? 'Connection unavailable' : 'Connecting…' : failed ? 'Saved figure · retrying' : snapshot.missingVehicleIdentities ? `${snapshot.missingVehicleIdentities} archived checks need identity` : 'Recorded check date · today';
+  }
+  async function refresh() {
+    if (busy || document.hidden) return;
+    busy = true;
+    try {
+      const res = await fetch(root.dataset.meisterDashboard || '/.netlify/functions/meister', { cache: 'no-store', signal: AbortSignal.timeout(18000) });
+      if (!res.ok) throw new Error('Unavailable');
+      const data = await res.json();
+      if (!data.available || data.date !== day() || !(data.completedToday === null || Number.isSafeInteger(data.completedToday) && data.completedToday >= 0)) throw new Error('Invalid snapshot');
+      snapshot = data; render(false);
+    } catch { render(true); }
+    finally { busy = false; }
+  }
+  render(false); refresh();setInterval(refresh, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(false);refresh(); } });
+})();
+
+</script>
+
+<script>
+(function () {
+  'use strict';
+  const root = document.querySelector('[data-monthly-dashboard]');
+  if (!root) return;
+  const number = new Intl.NumberFormat('en-GB');
+  const day = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map(p => [p.type, p.value])); return `${p.year}-${p.month}-${p.day}`; };
+  let snapshot = null, busy = false;
+  function render(failed) {
+    const today = day(), current = snapshot?.through === today && snapshot?.from === today.slice(0, 7) + '-01';
+    const month = new Date(today + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'Europe/London', month: 'long' });
+    root.querySelector('[data-monthly-title]').textContent = month + '. So far.';
+    root.querySelector('[data-monthly-range]').textContent = '1–' + Number(today.slice(-2)) + ' ' + month;
+    for (const [key, field] of [['audits', 'auditsCompleted'], ['vehicles', 'vehiclesChecked'], ['meister', 'meisterChecks']]) {
+      const value = current ? snapshot[field] : null;
+      root.querySelector(`[data-monthly-value="${key}"]`).textContent = Number.isSafeInteger(value) && value >= 0 ? (key === 'meister' && snapshot.missingMeisterIdentities ? '≥' : '') + number.format(value) : '—';
+    }
+    const note = root.querySelector('[data-monthly-note]');
+    const errors = current ? Object.keys(snapshot.errors || {}) : [];
+    note.textContent = !current ? failed ? 'Monthly reporting unavailable · retrying' : 'Loading this month’s activity…' : failed ? 'Saved monthly figures · retrying' : errors.length ? 'Monthly ' + errors.join(', ') + ' unavailable · retrying' : snapshot.missingMeisterIdentities ? `${snapshot.missingMeisterIdentities} archived checks need identity · confirmed MEISTER total shown` : 'Month to date · audits by scheduled date · settled vehicle checks included';
+  }
+  async function refresh() {
+    if (busy || document.hidden) return;
+    busy = true;
+    try {
+      const res = await fetch(root.dataset.monthlyDashboard, { cache: 'no-store', signal: AbortSignal.timeout(55000) });
+      if (!res.ok) throw new Error('Unavailable');
+      const data = await res.json();
+      if (!data.available || data.through !== day() || data.from !== day().slice(0, 7) + '-01' || !['auditsCompleted', 'vehiclesChecked', 'meisterChecks'].every(key => data[key] === null || Number.isSafeInteger(data[key]) && data[key] >= 0)) throw new Error('Invalid monthly snapshot');
+      // Keep a previous valid source total during a temporary partial-source failure.
+      if (snapshot?.through === data.through) for (const key of ['auditsCompleted', 'vehiclesChecked', 'meisterChecks']) if (data[key] === null && Number.isSafeInteger(snapshot[key])) {
+        data[key] = snapshot[key];
+        if (key === 'meisterChecks') data.missingMeisterIdentities = snapshot.missingMeisterIdentities;
+      }
+      snapshot = data;render(false);
+    } catch { render(true); }
+    finally { busy = false; }
+  }
+  document.addEventListener('dealer-audits-updated', () => {
+    const data = window.DealerAuditData;
+    root.querySelector('[data-schedule-completed]').textContent = data ? number.format(data.completedToday) : '—';
+  });
+  render(false);refresh();
+  setInterval(() => { render(false);refresh(); }, 300000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(false);refresh(); } });
+})();
+
+</script>
+
+</body></html>
