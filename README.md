@@ -106,7 +106,12 @@ It reads from the first of the current month through today in Europe/London:
   day count once. Settled vehicles count from their archived VIN or registration.
 
 One shared archive scan supplies both monthly archive metrics. Source requests are
-paced, paginated and limited to a 50-second budget; only aggregate totals are public.
+paced and paginated in batches of four pages so each invocation stays short. The
+browser resumes a read-only report with authenticated AES-GCM encrypted, compressed
+continuations (POST); no raw records, vehicle identifiers or credentials are public.
+Continuations expire after fifteen minutes and cannot cross a UK date boundary.
+No incomplete batch is displayed as a final total. Any cold function instance can
+resume the report; completing a report does not depend on sticky server memory.
 Successful warm results cache for five minutes, keyed by the UK date. The month and
 range roll forward automatically. The display polls monthly figures every five
 minutes and today's figures every minute. Failed sources do not become false zeroes

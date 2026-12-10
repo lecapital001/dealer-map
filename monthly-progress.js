@@ -22,9 +22,17 @@
     if (busy || document.hidden) return;
     busy = true;
     try {
-      const res = await fetch(root.dataset.monthlyDashboard, { cache: 'no-store', signal: AbortSignal.timeout(55000) });
-      if (!res.ok) throw new Error('Unavailable');
-      const data = await res.json();
+      let data, continuation = null;
+      for (let batch = 0; batch < 100; batch++) {
+        const res = await fetch(root.dataset.monthlyDashboard, { cache: 'no-store', signal: AbortSignal.timeout(23000), ...(continuation ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ continuation }) } : {}) });
+        if (!res.ok) throw new Error('Unavailable');
+        data = await res.json();
+        if (data.complete !== false) break;
+        if (!data.available || data.through !== day() || typeof data.continuation !== 'string') throw new Error('Invalid continuation');
+        continuation = data.continuation;
+        root.querySelector('[data-monthly-note]').textContent = (snapshot?.through === day() ? 'Refreshing monthly totals' : 'Loading monthly totals') + ' · ' + number.format(data.recordsRead || 0) + ' records read';
+      }
+      if (data?.complete === false) throw new Error('Incomplete monthly refresh');
       if (!data.available || data.through !== day() || data.from !== day().slice(0, 7) + '-01' || !['auditsCompleted', 'vehiclesChecked', 'meisterChecks'].every(key => data[key] === null || Number.isSafeInteger(data[key]) && data[key] >= 0)) throw new Error('Invalid monthly snapshot');
       // Keep a previous valid source total during a temporary partial-source failure.
       if (snapshot?.through === data.through) for (const key of ['auditsCompleted', 'vehiclesChecked', 'meisterChecks']) if (data[key] === null && Number.isSafeInteger(snapshot[key])) {

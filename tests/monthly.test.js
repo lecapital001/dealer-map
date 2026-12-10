@@ -57,3 +57,27 @@ test('month change invalidates a warm cached snapshot', async () => {
   await handler({ httpMethod: 'GET' });time = new Date('2027-01-01T10:00:00Z');
   const data = JSON.parse((await handler({ httpMethod: 'GET' })).body);assert.equal(data.from, '2027-01-01');assert.equal(calls, 6);
 });
+test('large reports resume across cold instances without exposing records or displaying partial totals', async () => {
+  const fetcher = async url => {
+    const archive = url.pathname.endsWith('tblWGNorphd092WF3');
+    const page = Number(url.searchParams.get('offset') || 0);
+    return { ok: true, json: async () => ({ records: archive ? [car('private-row-' + page, '2026-12-10')] : [], ...(archive && page < 6 ? { offset: String(page + 1) } : {}) }) };
+  };
+  let event = { httpMethod: 'GET' }, data, batches = 0;
+  do {
+    const handler = createHandler({ env, now: () => now, pause: async () => {}, pagesPerRequest: 2, fetcher });
+    const response = await handler(event);assert.equal(response.statusCode, 200);data = JSON.parse(response.body);batches++;
+    for (const secret of ['private-row-', 'SB66KXY', 'private-token']) assert(!response.body.includes(secret));
+    if (data.complete === false) { assert(!('vehiclesChecked' in data));assert.equal(typeof data.continuation, 'string');event = { httpMethod: 'POST', body: JSON.stringify({ continuation: data.continuation }) }; }
+  } while (data.complete === false && batches < 10);
+  assert.equal(data.complete, true);assert.equal(batches, 5);assert.equal(data.vehiclesChecked, 7);assert.equal(data.meisterChecks, 1);
+});
+test('tampered or old-day continuation tokens are rejected without upstream requests', async () => {
+  let calls = 0;
+  const options = { env, now: () => now, pause: async () => {}, pagesPerRequest: 1, fetcher: async () => { calls++;return { ok: true, json: async () => ({ records: [] }) }; } };
+  const first = JSON.parse((await createHandler(options)({ httpMethod: 'GET' })).body);
+  const bytes = Buffer.from(first.continuation, 'base64url');bytes[30] ^= 1;
+  assert.equal((await createHandler(options)({ httpMethod: 'POST', body: JSON.stringify({ continuation: bytes.toString('base64url') }) })).statusCode, 400);
+  assert.equal((await createHandler({ ...options, now: () => new Date('2027-01-01T10:00:00Z') })({ httpMethod: 'POST', body: JSON.stringify({ continuation: first.continuation }) })).statusCode, 400);
+  assert.equal(calls, 1);
+});
